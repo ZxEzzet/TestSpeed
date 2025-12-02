@@ -15,7 +15,7 @@ StarterGui:SetCore("SendNotification", {
 })
 
 local speedKey = Enum.KeyCode.X
-local boostedSpeed = 85
+local boostedSpeed = 200
 local originalSpeed = nil
 local boosting = false
 local renderSteppedConn = nil
