@@ -1,0 +1,160 @@
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+
+-- Кастомный текст уведомления
+local customText = "HazkScript решил хакнуть ваш пк...  " .. player.Name .. " спасибо за робуксы на твоем акке!"
+
+StarterGui:SetCore("SendNotification", {
+    Title = "Script Injected",
+    Text = customText,
+    Duration = 6, -- seconds
+})
+
+local speedKey = Enum.KeyCode.X
+local boostedSpeed = 85
+local originalSpeed = nil
+local boosting = false
+local renderSteppedConn = nil
+local humanoidChangedConn = nil
+
+local function getHumanoid()
+    local character = player.Character or player.CharacterAdded:Wait()
+    return character:FindFirstChildOfClass("Humanoid")
+end
+
+local function enforceBoost(humanoid)
+    if humanoid then
+        humanoid.WalkSpeed = boostedSpeed
+    end
+end
+
+local function onHumanoidChanged(property)
+    if boosting and property == "WalkSpeed" then
+        local humanoid = getHumanoid()
+        if humanoid and humanoid.WalkSpeed ~= boostedSpeed then
+            humanoid.WalkSpeed = boostedSpeed
+        end
+    end
+end
+
+local function startBoost()
+    if boosting then return end
+    boosting = true
+    local humanoid = getHumanoid()
+    if humanoid then
+        originalSpeed = humanoid.WalkSpeed
+        enforceBoost(humanoid)
+        if humanoidChangedConn then
+            humanoidChangedConn:Disconnect()
+        end
+        humanoidChangedConn = humanoid.Changed:Connect(onHumanoidChanged)
+    end
+    if renderSteppedConn then
+        renderSteppedConn:Disconnect()
+    end
+    renderSteppedConn = RunService.RenderStepped:Connect(function()
+        local humanoid = getHumanoid()
+        if humanoid and humanoid.WalkSpeed ~= boostedSpeed then
+            humanoid.WalkSpeed = boostedSpeed
+        end
+    end)
+end
+
+local function stopBoost()
+    boosting = false
+    if renderSteppedConn then
+        renderSteppedConn:Disconnect()
+        renderSteppedConn = nil
+    end
+    if humanoidChangedConn then
+        humanoidChangedConn:Disconnect()
+        humanoidChangedConn = nil
+    end
+    local humanoid = getHumanoid()
+    if humanoid and originalSpeed then
+        humanoid.WalkSpeed = originalSpeed
+    end
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == speedKey then
+        startBoost()
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input, gameProcessed)
+    if input.KeyCode == speedKey then
+        stopBoost()
+    end
+end)
+
+player.CharacterAdded:Connect(function(character)
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if boosting then
+        if humanoid then
+            enforceBoost(humanoid)
+            if humanoidChangedConn then
+                humanoidChangedConn:Disconnect()
+            end
+            humanoidChangedConn = humanoid.Changed:Connect(onHumanoidChanged)
+        end
+    elseif humanoid and originalSpeed then
+        humanoid.WalkSpeed = originalSpeed
+    end
+end)
+
+-- АНТИ-КИК СИСТЕМА (локальный обход)
+local oldSetCore = StarterGui.SetCore
+StarterGui.SetCore = function(self, method, ...)
+    if method == "Kick" then
+        StarterGui:SetCore("SendNotification", {
+            Title = "Anti-Kick",
+            Text = "Kick attempt blocked!",
+            Duration = 5,
+        })
+        return
+    end
+    return oldSetCore(self, method, ...)
+end
+
+-- Защита от Player:Kick()
+local mt = getrawmetatable(game)
+local oldNamecall = mt.__namecall
+setreadonly(mt, false)
+mt.__namecall = function(self, ...)
+    local method = getnamecallmethod()
+    if tostring(self) == tostring(player) and method == "Kick" then
+        StarterGui:SetCore("SendNotification", {
+            Title = "Anti-Kick",
+            Text = "Player:Kick attempt blocked!",
+            Duration = 5,
+        })
+        return
+    end
+    return oldNamecall(self, ...)
+end
+setreadonly(mt, true)
+
+-- Защита от прямого вызова Kick
+local oldKick = player.Kick
+player.Kick = function(...)
+    StarterGui:SetCore("SendNotification", {
+        Title = "Anti-Kick",
+        Text = "Direct Kick attempt blocked!",
+        Duration = 5,
+    })
+    return
+end
+
+-- Усиленный обход: постоянный мониторинг WalkSpeed
+RunService.RenderStepped:Connect(function()
+    local humanoid = getHumanoid()
+    if boosting and humanoid and humanoid.WalkSpeed ~= boostedSpeed then
+        humanoid.WalkSpeed = boostedSpeed
+    end
+end)
